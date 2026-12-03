@@ -99,3 +99,26 @@ WHERE a.estado = 'cancelada'
   AND a.cancelada_em >= statement_timestamp() - INTERVAL '30 days'
   AND a.cancelada_em <= statement_timestamp()
 ORDER BY a.cancelada_em DESC, c.nome;
+
+-- Q09. Listar clientes sem assinatura vigente.
+SELECT c.nome AS cliente
+FROM cliente AS c
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM assinatura AS a
+    WHERE a.cliente_id = c.cliente_id
+      AND a.estado = 'aberta'
+      AND a.inicio_em <= statement_timestamp()
+      AND a.vence_em > statement_timestamp()
+)
+ORDER BY c.nome;
+
+-- Q10. Listar canais que não pertencem a nenhum plano.
+SELECT c.nome AS canal, c.categoria
+FROM canal AS c
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM plano_canal AS pc
+    WHERE pc.canal_id = c.canal_id
+)
+ORDER BY c.nome;
