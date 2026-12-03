@@ -21,9 +21,9 @@ CROSS JOIN canal AS c
 WHERE p.nome = 'Plano Basico'
   AND c.nome IN ('Canal Horizonte', 'Arena Esporte');
 
--- Cria uma assinatura de 30 dias somente para a Ana.
+-- Cria uma assinatura de 5 dias para testar vencimentos próximos.
 INSERT INTO assinatura (cliente_id, plano_id, vence_em)
-SELECT cl.cliente_id, p.plano_id, CURRENT_TIMESTAMP + INTERVAL '30 days'
+SELECT cl.cliente_id, p.plano_id, CURRENT_TIMESTAMP + INTERVAL '5 days'
 FROM cliente AS cl
 CROSS JOIN plano AS p
 WHERE cl.email = 'ana@example.com'
