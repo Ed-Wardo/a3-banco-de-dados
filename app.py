@@ -68,7 +68,7 @@ def main():
             host="127.0.0.1",
             port=5433,
             dbname="a3_iptv",
-            user="a3",
+            user="a3_app",
             password=senha,
             autocommit=True,
         ) as conexao:
