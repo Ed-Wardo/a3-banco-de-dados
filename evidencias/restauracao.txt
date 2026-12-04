@@ -1,0 +1,46 @@
+A3 DE BANCO DE DADOS
+EVIDÊNCIA DE BACKUP E RESTAURAÇÃO
+
+Banco de origem: a3_iptv
+Banco restaurado: a3_iptv_restaurado
+Formato do backup: customizado do PostgreSQL (pg_dump -Fc)
+
+Comandos para reproduzir o backup e a restauração (PowerShell, na raiz do projeto):
+docker compose exec -T db pg_dump -U a3 -d a3_iptv -Fc -f /tmp/a3_iptv.dump
+docker compose exec -T db createdb -U a3 a3_iptv_restaurado
+docker compose exec -T db pg_restore -U a3 -d a3_iptv_restaurado --single-transaction /tmp/a3_iptv.dump
+
+BANCO ORIGINAL
+
+Comando:
+docker compose exec -T db psql -U a3 -d a3_iptv -c "SELECT COUNT(*) AS clientes FROM cliente; SELECT COUNT(*) AS assinaturas FROM assinatura;"
+
+Saída registrada:
+ clientes
+----------
+        5
+(1 row)
+
+ assinaturas
+-------------
+           5
+(1 row)
+
+BANCO RESTAURADO
+
+Comando:
+docker compose exec -T db psql -U a3 -d a3_iptv_restaurado -c "SELECT COUNT(*) AS clientes FROM cliente; SELECT COUNT(*) AS assinaturas FROM assinatura;"
+
+Saída registrada:
+ clientes
+----------
+        5
+(1 row)
+
+ assinaturas
+-------------
+           5
+(1 row)
+
+Resultado: a restauração preservou as contagens verificadas de clientes e
+assinaturas. Ambos os bancos retornaram 5 clientes e 5 assinaturas.

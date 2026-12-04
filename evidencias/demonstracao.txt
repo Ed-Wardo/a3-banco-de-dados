@@ -1,0 +1,105 @@
+A3 DE BANCO DE DADOS
+DEMONSTRAÇÃO DA APLICAÇÃO PYTHON
+
+Objetivo
+Demonstrar que o menu consulta o catálogo conforme a assinatura vigente
+e que o PostgreSQL aplica as regras de contratação e cancelamento.
+
+Ambiente
+PostgreSQL 17 no Docker Compose e aplicação Python com Psycopg.
+O aplicativo conecta ao banco a3_iptv com o usuário a3_app.
+O teste foi confirmado em um banco preparado a partir de uma carga limpa.
+Os passos abaixo descrevem o roteiro. As saídas observadas são
+transcrições do terminal durante a demonstração.
+
+Comando para abrir o app no PowerShell, na pasta do projeto:
+.\.venv\Scripts\python.exe .\app.py
+
+CENÁRIO 1 — ANA COM ASSINATURA VIGENTE
+
+1. No campo E-mail do cliente, digite ana@example.com.
+2. Quando o app pedir a senha do banco, use a senha da conta a3_app.
+3. Escolha a opção 1 — Listar canais.
+4. Saia com a opção 0.
+
+Resultado esperado: o Plano Basico libera Arena Esporte e Canal Horizonte.
+
+Saída observada:
+Cliente selecionado: Ana
+
+1 - Listar canais
+2 - Contratar plano
+3 - Cancelar assinatura
+0 - Sair
+Escolhe uma opção: 1
+Arena Esporte | Esportes
+Canal Horizonte | Noticias
+
+CENÁRIO 2 — CONTRATAÇÃO E CANCELAMENTO DO BRUNO
+
+Abra o app novamente e entre com bruno@example.com. Comece com Bruno
+sem assinatura vigente. Quando o menu listar os planos, use o ID exibido
+para o Plano Premium.
+
+Opção | Ação                                      | Resultado esperado
+1     | Listar canais antes de contratar          | Nenhum canal liberado.
+2     | Contratar o Plano Premium                 | Plano contratado.
+1     | Listar canais após contratar              | Esporte Total e Noticias 24h.
+2     | Tentar contratar o Básico                  | O banco recusa a segunda assinatura aberta.
+3     | Cancelar a assinatura                     | Assinatura cancelada.
+1     | Listar canais depois do cancelamento      | Nenhum canal liberado.
+0     | Sair                                      | O app encerra.
+
+Saída observada:
+Cliente selecionado: Bruno
+
+1 - Listar canais
+2 - Contratar plano
+3 - Cancelar assinatura
+0 - Sair
+Escolhe uma opção: 1
+Nenhum canal liberado.
+
+1 - Listar canais
+2 - Contratar plano
+3 - Cancelar assinatura
+0 - Sair
+Escolhe uma opção: 2
+1 - Plano Basico | R$ 29.90
+2 - Plano Premium | R$ 49.90
+3 - Plano Essencial | R$ 19.90
+ID do plano: 2
+Plano contratado.
+
+1 - Listar canais
+2 - Contratar plano
+3 - Cancelar assinatura
+0 - Sair
+Escolhe uma opção: 1
+Esporte Total | Esportes
+Noticias 24h | Noticias
+
+1 - Listar canais
+2 - Contratar plano
+3 - Cancelar assinatura
+0 - Sair
+Escolhe uma opção: 2
+1 - Plano Basico | R$ 29.90
+2 - Plano Premium | R$ 49.90
+3 - Plano Essencial | R$ 19.90
+ID do plano: 1
+Cliente 2 ja tem uma assinatura aberta.
+
+1 - Listar canais
+2 - Contratar plano
+3 - Cancelar assinatura
+0 - Sair
+Escolhe uma opção: 3
+Assinatura cancelada.
+
+1 - Listar canais
+2 - Contratar plano
+3 - Cancelar assinatura
+0 - Sair
+Escolhe uma opção: 1
+Nenhum canal liberado.

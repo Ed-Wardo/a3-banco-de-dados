@@ -1,0 +1,72 @@
+A3 DE BANCO DE DADOS
+TESTE DE CONCORRÊNCIA NA CONTRATAÇÃO
+
+Objetivo
+Verificar que duas sessões tentando contratar para o mesmo cliente não
+deixam duas assinaturas abertas.
+
+Registro
+A saída registrada mostra a segunda tentativa rejeitada e uma única
+assinatura aberta para o cliente. A primeira sessão é descrita no roteiro.
+
+Preparação
+Use um cliente fictício sem assinatura aberta. No exemplo, Bruno tem ID 2
+e o Plano Premium tem ID 2. Ajuste os IDs se forem diferentes no seu banco.
+
+Abra dois terminais PowerShell na raiz do projeto. Em cada um, execute:
+docker compose exec db psql -U a3 -d a3_iptv
+
+Sessão 1
+No psql, execute os comandos abaixo e mantenha a transação aberta.
+
+BEGIN;
+CALL contratar_plano(2, 2);
+
+Sessão 2
+No outro psql, execute:
+
+CALL contratar_plano(2, 2);
+
+Resultado esperado: a segunda sessão aguarda enquanto a primeira está
+com a transação aberta.
+
+Sessão 1
+Volte à primeira sessão e confirme:
+
+COMMIT;
+
+Sessão 2
+Resultado esperado após o COMMIT da primeira sessão:
+ERROR: Cliente 2 ja tem uma assinatura aberta.
+
+Saída observada na sessão 2:
+a3_iptv=# CALL contratar_plano(2, 2);
+ERROR:  Cliente 2 ja tem uma assinatura aberta.
+CONTEXT:  PL/pgSQL function contratar_plano(integer,integer) line 28 at RAISE
+a3_iptv=#
+
+Verificação
+Após o erro da segunda sessão, execute no psql:
+
+SELECT COUNT(*) AS assinaturas_abertas
+FROM assinatura
+WHERE cliente_id = 2 AND estado = 'aberta';
+
+Resultado esperado: 1.
+
+Saída observada na verificação:
+a3_iptv=# SELECT COUNT(*) AS assinaturas_abertas
+FROM assinatura
+WHERE cliente_id = 2 AND estado = 'aberta';
+ assinaturas_abertas
+---------------------
+                   1
+(1 row)
+
+a3_iptv=#
+
+Para devolver Bruno à condição de cliente sem assinatura vigente, execute:
+
+CALL cancelar_assinatura(2);
+
+Esse cancelamento fica no histórico do banco de teste.

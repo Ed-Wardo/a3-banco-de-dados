@@ -1,0 +1,117 @@
+A3 DE BANCO DE DADOS
+EVIDÊNCIA DOS TRÊS TESTES DE ÍNDICES
+
+Origem: saída do terminal registrada durante o teste local da A3.
+Cada consulta foi executada sobre 50.000 registros fictícios antes e depois
+de criar seu índice. No teste por canal, a chave primária (plano_id, canal_id)
+já existia na medição inicial.
+
+Comando para reproduzir os testes a partir da raiz do repositório (PowerShell):
+Get-Content -Raw .\sql\06_teste_indice.sql | docker compose exec -T db psql -U a3 -d a3_iptv -P pager=off -v ON_ERROR_STOP=1
+
+ASSINATURAS POR CLIENTE
+Consulta: SELECT * FROM assinatura_teste WHERE cliente_id = 2;
+
+ANTES
+                                                  QUERY PLAN
+--------------------------------------------------------------------------------------------------------------
+ Seq Scan on assinatura_teste  (cost=0.00..881.00 rows=10 width=8) (actual time=0.031..8.338 rows=10 loops=1)
+   Filter: (cliente_id = 2)
+   Rows Removed by Filter: 49990
+   Buffers: local hit=256
+ Planning:
+   Buffers: shared hit=13
+ Planning Time: 2.090 ms
+ Execution Time: 8.481 ms
+(8 rows)
+
+CREATE INDEX
+DEPOIS DO INDICE
+                                                                QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on assinatura_teste  (cost=4.37..38.56 rows=10 width=8) (actual time=0.392..0.417 rows=10 loops=1)
+   Recheck Cond: (cliente_id = 2)
+   Heap Blocks: exact=10
+   Buffers: local hit=10 read=2
+   ->  Bitmap Index Scan on assinatura_teste_cliente_id_idx  (cost=0.00..4.37 rows=10 width=0) (actual time=0.298..0.299 rows=10 loops=1)
+         Index Cond: (cliente_id = 2)
+         Buffers: local read=2
+ Planning:
+   Buffers: shared hit=15, local read=1
+ Planning Time: 1.084 ms
+ Execution Time: 0.902 ms
+(11 rows)
+
+CREATE INDEX
+CREATE INDEX
+ASSINATURAS POR PLANO - ANTES
+SELECT 50000
+ANALYZE
+                                                      QUERY PLAN
+-----------------------------------------------------------------------------------------------------------------------
+ Seq Scan on assinatura_plano_teste  (cost=0.00..881.00 rows=100 width=8) (actual time=0.041..11.712 rows=100 loops=1)
+   Filter: (plano_id = 2)
+   Rows Removed by Filter: 49900
+   Buffers: local hit=256
+ Planning:
+   Buffers: shared hit=8
+ Planning Time: 0.353 ms
+ Execution Time: 11.768 ms
+(8 rows)
+
+CREATE INDEX
+ASSINATURAS POR PLANO - DEPOIS
+                                                                   QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on assinatura_plano_teste  (cost=5.07..197.96 rows=100 width=8) (actual time=0.160..0.534 rows=100 loops=1)
+   Recheck Cond: (plano_id = 2)
+   Heap Blocks: exact=100
+   Buffers: local hit=100 read=2
+   ->  Bitmap Index Scan on assinatura_plano_teste_plano_id_idx  (cost=0.00..5.04 rows=100 width=0) (actual time=0.098..0.099 rows=100 loops=1)
+         Index Cond: (plano_id = 2)
+         Buffers: local read=2
+ Planning:
+   Buffers: shared hit=15, local read=1
+ Planning Time: 0.467 ms
+ Execution Time: 0.597 ms
+(11 rows)
+
+PLANOS POR CANAL - ANTES
+SELECT 50000
+ALTER TABLE
+ANALYZE
+                                                    QUERY PLAN
+------------------------------------------------------------------------------------------------------------------
+ Seq Scan on plano_canal_teste  (cost=0.00..881.00 rows=100 width=8) (actual time=0.041..12.134 rows=100 loops=1)
+   Filter: (canal_id = 2)
+   Rows Removed by Filter: 49900
+   Buffers: local hit=256
+ Planning:
+   Buffers: shared hit=8, local read=1
+ Planning Time: 0.344 ms
+ Execution Time: 12.189 ms
+(8 rows)
+
+CREATE INDEX
+PLANOS POR CANAL - DEPOIS
+                                                                QUERY PLAN
+-------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on plano_canal_teste  (cost=5.07..197.96 rows=100 width=8) (actual time=0.070..0.192 rows=100 loops=1)
+   Recheck Cond: (canal_id = 2)
+   Heap Blocks: exact=100
+   Buffers: local hit=100 read=2
+   ->  Bitmap Index Scan on plano_canal_teste_canal_id_idx  (cost=0.00..5.04 rows=100 width=0) (actual time=0.042..0.043 rows=100 loops=1)
+         Index Cond: (canal_id = 2)
+         Buffers: local read=2
+ Planning:
+   Buffers: shared hit=15, local read=1
+ Planning Time: 0.245 ms
+ Execution Time: 0.221 ms
+(11 rows)
+
+RESUMO DA RODADA (tempo de execução)
+Assinaturas por cliente:  8,481 ms -> 0,902 ms (10 linhas).
+Assinaturas por plano:   11,768 ms -> 0,597 ms (100 linhas).
+Planos por canal:        12,189 ms -> 0,221 ms (100 linhas).
+
+Os tempos são de uma rodada com dados fictícios e podem variar entre execuções.
