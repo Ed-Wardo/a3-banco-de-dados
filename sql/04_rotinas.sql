@@ -20,7 +20,8 @@ BEGIN
     RETURNING assinatura_id INTO id_assinatura;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'Cliente % sem assinatura vigente.', p_cliente_id;
+        RAISE EXCEPTION 'Cliente % sem assinatura vigente.', p_cliente_id
+            USING ERRCODE = 'P1003';
     END IF;
 
     INSERT INTO evento_assinatura (assinatura_id, tipo, ocorrido_em)
@@ -47,7 +48,8 @@ BEGIN
     FOR UPDATE;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'Cliente % nao encontrado.', p_cliente_id;
+        RAISE EXCEPTION 'Cliente % nao encontrado.', p_cliente_id
+            USING ERRCODE = 'P1001';
     END IF;
 
     momento := clock_timestamp();
@@ -64,7 +66,8 @@ BEGIN
         WHERE cliente_id = p_cliente_id
           AND estado = 'aberta'
     ) THEN
-        RAISE EXCEPTION 'Cliente % ja tem uma assinatura aberta.', p_cliente_id;
+        RAISE EXCEPTION 'Cliente % ja tem uma assinatura aberta.', p_cliente_id
+            USING ERRCODE = 'P1002';
     END IF;
 
     INSERT INTO assinatura (cliente_id, plano_id, inicio_em, vence_em)
@@ -88,7 +91,8 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     IF OLD.estado = 'cancelada' AND NEW.estado <> 'cancelada' THEN
-        RAISE EXCEPTION 'Uma assinatura cancelada nao pode mudar de estado.';
+        RAISE EXCEPTION 'Uma assinatura cancelada nao pode mudar de estado.'
+            USING ERRCODE = 'P1004';
     END IF;
 
     RETURN NEW;
@@ -109,7 +113,7 @@ BEGIN
     IF NEW.cancelada_em < NEW.inicio_em OR NEW.cancelada_em >= NEW.vence_em THEN
         RAISE EXCEPTION 'A data de cancelamento deve estar dentro da vigencia da assinatura.'
             USING ERRCODE = '23514',
-                  CONSTRAINT = 'assinatura_cancelamento_na_vigencia';
+                  CONSTRAINT = 'ck_assinatura_cancelamento_na_vigencia';
     END IF;
 
     RETURN NEW;

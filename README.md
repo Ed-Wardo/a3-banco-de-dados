@@ -66,7 +66,7 @@ Usa um nome de projeto novo a cada teste de inicialização limpa. Ao encerrar o
 
 ### Atualizar um volume já inicializado
 
-Para criar a tabela de eventos e atualizar as rotinas no teu banco de trabalho, executa os dois scripts abaixo. Isso preserva os dados existentes.
+Para atualizar o esquema e as rotinas no teu banco de trabalho, executa os dois scripts abaixo. Eles preservam os dados existentes. Em versões anteriores, o esquema também renomeia as restrições e o índice único parcial.
 
 ```powershell
 docker compose exec -T db psql -U a3 -d a3_iptv -v ON_ERROR_STOP=1 -f /sql/01_schema.sql -f /sql/04_rotinas.sql
@@ -102,6 +102,16 @@ docker compose exec -T db psql -U a3 -d a3_iptv -c "SELECT e.tipo, e.ocorrido_em
 ```powershell
 docker compose exec -T db psql -U a3 -d a3_iptv -c "SELECT has_table_privilege('a3_app', 'public.assinatura', 'UPDATE') AS pode_editar_diretamente;"
 ```
+
+Os erros de regra de negócio têm códigos SQLSTATE estáveis. O menu exibe a mensagem associada e a suíte confere os códigos.
+
+| SQLSTATE | Regra que impediu a operação |
+| --- | --- |
+| `P1001` | O cliente informado para a contratação não existe. |
+| `P1002` | O cliente já tem uma assinatura aberta. |
+| `P1003` | O cliente não tem uma assinatura vigente para cancelar. |
+| `P1004` | Uma assinatura cancelada não pode mudar de estado. |
+| `23514` | Violação de uma regra de validação. O nome `ck_assinatura_cancelamento_na_vigencia` identifica a data de cancelamento fora da vigência. |
 
 ## Consultas SQL
 

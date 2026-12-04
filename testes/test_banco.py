@@ -57,7 +57,7 @@ class BancoTest(unittest.TestCase):
                 """,
                 (self.bruno, self.premium),
             )
-        self.assertEqual(erro.exception.diag.constraint_name, "assinatura_periodo_valido")
+        self.assertEqual(erro.exception.diag.constraint_name, "ck_assinatura_periodo_valido")
 
     def test_constraint_uma_assinatura_aberta(self):
         with self.assertRaises(errors.UniqueViolation) as erro:
@@ -68,7 +68,7 @@ class BancoTest(unittest.TestCase):
                 """,
                 (self.ana, self.premium),
             )
-        self.assertEqual(erro.exception.diag.constraint_name, "assinatura_aberta_por_cliente")
+        self.assertEqual(erro.exception.diag.constraint_name, "uk_assinatura_aberta_por_cliente")
 
     def test_constraint_evento_duplicado(self):
         with self.assertRaises(errors.UniqueViolation) as erro:
@@ -105,25 +105,29 @@ class BancoTest(unittest.TestCase):
         )
 
     def test_contratar_cliente_inexistente(self):
-        with self.assertRaisesRegex(errors.RaiseException, "Cliente -1 nao encontrado"):
+        with self.assertRaisesRegex(psycopg.DatabaseError, "Cliente -1 nao encontrado") as erro:
             self.db.execute("CALL contratar_plano(%s, %s)", (-1, self.premium))
+        self.assertEqual(erro.exception.sqlstate, "P1001")
 
     def test_contratar_com_assinatura_aberta(self):
-        with self.assertRaisesRegex(errors.RaiseException, "ja tem uma assinatura aberta"):
+        with self.assertRaisesRegex(psycopg.DatabaseError, "ja tem uma assinatura aberta") as erro:
             self.db.execute("CALL contratar_plano(%s, %s)", (self.ana, self.premium))
+        self.assertEqual(erro.exception.sqlstate, "P1002")
 
     def test_cancelar_sem_assinatura_vigente(self):
-        with self.assertRaisesRegex(errors.RaiseException, "sem assinatura vigente"):
+        with self.assertRaisesRegex(psycopg.DatabaseError, "sem assinatura vigente") as erro:
             self.cancelar_bruno()
+        self.assertEqual(erro.exception.sqlstate, "P1003")
 
     def test_trigger_impede_reativacao(self):
         self.contratar_bruno()
         self.cancelar_bruno()
-        with self.assertRaisesRegex(errors.RaiseException, "assinatura cancelada nao pode mudar"):
+        with self.assertRaisesRegex(psycopg.DatabaseError, "assinatura cancelada nao pode mudar") as erro:
             self.db.execute(
                 "UPDATE assinatura SET estado = 'aberta', cancelada_em = NULL WHERE cliente_id = %s",
                 (self.bruno,),
             )
+        self.assertEqual(erro.exception.sqlstate, "P1004")
 
     def inserir_cancelamento(self, deslocamento):
         return self.valor(
@@ -141,7 +145,7 @@ class BancoTest(unittest.TestCase):
             with self.subTest(deslocamento=deslocamento):
                 with self.assertRaises(errors.CheckViolation) as erro, self.db.transaction():
                     self.inserir_cancelamento(deslocamento)
-                self.assertEqual(erro.exception.diag.constraint_name, "assinatura_cancelamento_na_vigencia")
+                self.assertEqual(erro.exception.diag.constraint_name, "ck_assinatura_cancelamento_na_vigencia")
 
     def test_trigger_aceita_insert_de_cancelamento_no_inicio_da_vigencia(self):
         inicio = self.valor("SELECT CURRENT_TIMESTAMP")
@@ -154,7 +158,7 @@ class BancoTest(unittest.TestCase):
                 "UPDATE assinatura SET cancelada_em = vence_em WHERE cliente_id = %s",
                 (self.bruno,),
             )
-        self.assertEqual(erro.exception.diag.constraint_name, "assinatura_cancelamento_na_vigencia")
+        self.assertEqual(erro.exception.diag.constraint_name, "ck_assinatura_cancelamento_na_vigencia")
 
     def test_rollback_remove_assinatura_e_evento(self):
         with self.db.transaction(force_rollback=True):
