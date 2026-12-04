@@ -1,8 +1,14 @@
+BEGIN;
+
+-- Encerra a assinatura vigente e registra o cancelamento na mesma transação.
 CREATE OR REPLACE PROCEDURE cancelar_assinatura(p_cliente_id INTEGER)
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO pg_catalog, public, pg_temp
 AS $$
 DECLARE
     momento TIMESTAMPTZ := statement_timestamp();
+    id_assinatura INTEGER;
 BEGIN
     UPDATE assinatura
     SET estado = 'cancelada',
@@ -10,22 +16,30 @@ BEGIN
     WHERE cliente_id = p_cliente_id
       AND estado = 'aberta'
       AND inicio_em <= momento
-      AND vence_em > momento;
+      AND vence_em > momento
+    RETURNING assinatura_id INTO id_assinatura;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Cliente % sem assinatura vigente.', p_cliente_id;
     END IF;
+
+    INSERT INTO evento_assinatura (assinatura_id, tipo, ocorrido_em)
+    VALUES (id_assinatura, 'cancelamento', momento);
 END;
 $$;
 
+-- Garante uma única assinatura aberta e registra a nova contratação.
 CREATE OR REPLACE PROCEDURE contratar_plano(
     p_cliente_id INTEGER,
     p_plano_id INTEGER
 )
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO pg_catalog, public, pg_temp
 AS $$
 DECLARE
     momento TIMESTAMPTZ;
+    id_assinatura INTEGER;
 BEGIN
     PERFORM 1
     FROM cliente
@@ -54,9 +68,18 @@ BEGIN
     END IF;
 
     INSERT INTO assinatura (cliente_id, plano_id, inicio_em, vence_em)
-    VALUES (p_cliente_id, p_plano_id, momento, momento + INTERVAL '30 days');
+    VALUES (p_cliente_id, p_plano_id, momento, momento + INTERVAL '30 days')
+    RETURNING assinatura_id INTO id_assinatura;
+
+    INSERT INTO evento_assinatura (assinatura_id, tipo, ocorrido_em)
+    VALUES (id_assinatura, 'contratacao', momento);
 END;
 $$;
+
+REVOKE EXECUTE ON PROCEDURE
+    public.contratar_plano(INTEGER, INTEGER),
+    public.cancelar_assinatura(INTEGER)
+FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION impedir_reativacao_assinatura()
 RETURNS TRIGGER
@@ -75,4 +98,6 @@ CREATE OR REPLACE TRIGGER impedir_reativacao_assinatura
 BEFORE UPDATE OF estado ON assinatura
 FOR EACH ROW
 EXECUTE FUNCTION impedir_reativacao_assinatura();
+
+COMMIT;
 

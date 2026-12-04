@@ -20,6 +20,7 @@ A base contém clientes, planos e canais fictícios. O protótipo simula a autor
 | RN-04 | A listagem retorna apenas os canais do plano associado à assinatura vigente do cliente em atendimento. Sem assinatura vigente, o resultado é vazio. | View de catálogo elegível e consulta parametrizada da aplicação |
 | RN-05 | A vigência começa em `inicio_em` e termina no instante `vence_em`. O vencimento bloqueia o acesso imediatamente. Se a assinatura vencida ainda estiver registrada como aberta, a próxima contratação a encerra na mesma transação em que cria a nova. | View de catálogo elegível e procedure `contratar_plano` |
 | RN-06 | O cancelamento registra o instante da operação, revoga o acesso após a confirmação da transação e preserva a assinatura no histórico. Uma assinatura cancelada é definitiva. | Procedure `cancelar_assinatura`, view e trigger de atualização |
+| RN-07 | Cada contratação ou cancelamento efetuado pelo menu grava um evento ligado à assinatura na mesma transação. Cada assinatura admite um evento de cada tipo. | Procedures `contratar_plano` e `cancelar_assinatura`, e restrição de unicidade em `evento_assinatura` |
 
 Uma assinatura **aberta** ainda aguarda encerramento no registro. Uma assinatura **vigente** está aberta e dentro do intervalo `inicio_em ≤ agora < vence_em`. A distinção permite revogar o acesso no momento do vencimento, mesmo antes de atualizar o estado para `expirada`.
 
@@ -31,6 +32,7 @@ erDiagram
     PLANO ||--o{ ASSINATURA : identifica
     PLANO ||--o{ PLANO_CANAL : inclui
     CANAL ||--o{ PLANO_CANAL : integra
+    ASSINATURA ||--o{ EVENTO_ASSINATURA : registra
 
     CLIENTE {
         int cliente_id PK
@@ -60,12 +62,19 @@ erDiagram
         int plano_id PK, FK
         int canal_id PK, FK
     }
+    EVENTO_ASSINATURA {
+        int evento_id PK
+        int assinatura_id FK
+        text tipo
+        timestamptz ocorrido_em
+    }
 ```
 
 ### Decisões de modelagem
 
 - O preço atual pertence ao plano. As datas e o estado pertencem à assinatura, pois variam a cada contratação.
 - A tabela `plano_canal` representa o relacionamento muitos para muitos. Sua chave composta impede vínculos duplicados.
+- A tabela `evento_assinatura` associa cada evento a uma assinatura e guarda o tipo e o momento da operação. A carga inicial inclui os eventos de contratação das assinaturas fictícias. Para volumes já preenchidos, o histórico começa a ser gravado após a atualização das rotinas.
 - O banco usa restrições para validar os estados `aberta`, `cancelada` e `expirada`, exigir vencimento posterior ao início e manter a data de cancelamento coerente com o estado.
 - Um índice único parcial, filtrado pelo estado `aberta`, protege a regra de unicidade mesmo se duas sessões tentarem contratar ao mesmo tempo. A consulta de acesso verifica também as datas.
 - As chaves estrangeiras da assinatura têm exclusão restrita para preservar o histórico. A aplicação usa uma conta com permissões limitadas às operações do protótipo. A seleção de clientes fictícios no terminal serve como contexto de demonstração.
@@ -95,6 +104,14 @@ docker compose -p a3-entrega run --rm --build app
 
 Usa um nome de projeto novo a cada teste de inicialização limpa. Ao encerrar o ensaio, executa `docker compose -p a3-entrega down` e remove a variável temporária com `Remove-Item Env:A3_DB_PORT`.
 
+### Atualizar um volume já inicializado
+
+Para criar a tabela de eventos e atualizar as rotinas no teu banco de trabalho, executa os dois scripts abaixo. Isso preserva os dados existentes.
+
+```powershell
+docker compose exec -T db psql -U a3 -d a3_iptv -v ON_ERROR_STOP=1 -f /sql/01_schema.sql -f /sql/04_rotinas.sql
+```
+
 ## Demonstração
 
 Logo após carregar a base, `ana@example.com` tem acesso a Arena Esporte e Canal Horizonte. Para demonstrar o ciclo de contratação e cancelamento, entra como `bruno@example.com` e usa as opções abaixo.
@@ -110,10 +127,16 @@ Logo após carregar a base, `ana@example.com` tem acesso a Arena Esporte e Canal
 
 O teste pelo menu grava uma contratação e um cancelamento. A Q08 mostra o cancelamento recente e a Q09 volta a incluir Bruno entre os clientes sem assinatura vigente.
 
+Para conferir os dois eventos depois da demonstração com Bruno:
+
+```powershell
+docker compose exec -T db psql -U a3 -d a3_iptv -c "SELECT e.tipo, e.ocorrido_em FROM evento_assinatura e JOIN assinatura a USING (assinatura_id) JOIN cliente c USING (cliente_id) WHERE c.email = 'bruno@example.com' ORDER BY e.evento_id;"
+```
+
 ### Integridade e permissões
 
 - **Concorrência.** Com Bruno sem assinatura aberta, a primeira sessão executa `BEGIN;` e chama `contratar_plano`. A segunda sessão tenta contratar para o mesmo cliente e espera. Quando a primeira confirma com `COMMIT;`, a segunda recebe a mensagem de assinatura já aberta. O índice único parcial protege a mesma regra no banco.
-- **Histórico e transações.** O trigger rejeita a alteração do estado de uma assinatura cancelada. Uma contratação em uma transação de teste pode ser desfeita com `ROLLBACK;`.
+- **Histórico e transações.** O trigger rejeita a alteração do estado de uma assinatura cancelada. Em uma transação de teste, `ROLLBACK;` desfaz a alteração da assinatura e o evento correspondente.
 - **Privilégios.** O menu usa `a3_app` para consultar clientes, planos e a view. A contratação e o cancelamento passam pelas procedures. A consulta abaixo deve retornar `f` para a permissão de editar assinaturas diretamente.
 
 ```powershell

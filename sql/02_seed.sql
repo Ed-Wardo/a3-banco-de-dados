@@ -63,4 +63,9 @@ FROM (VALUES
 JOIN cliente AS cl ON cl.email = dados.email
 JOIN plano AS p ON p.nome = dados.plano;
 
+-- Registra a contratação das assinaturas fictícias da carga inicial.
+INSERT INTO evento_assinatura (assinatura_id, tipo, ocorrido_em)
+SELECT assinatura_id, 'contratacao', inicio_em
+FROM assinatura;
+
 COMMIT;

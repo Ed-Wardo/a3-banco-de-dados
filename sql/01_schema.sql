@@ -37,6 +37,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS assinatura_aberta_por_cliente
     ON assinatura (cliente_id)
     WHERE estado = 'aberta';
 
+CREATE TABLE IF NOT EXISTS evento_assinatura (
+    evento_id INTEGER GENERATED ALWAYS AS IDENTITY,
+    assinatura_id INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    ocorrido_em TIMESTAMPTZ NOT NULL,
+    CONSTRAINT pk_evento_assinatura PRIMARY KEY (evento_id),
+    CONSTRAINT fk_evento_assinatura_assinatura FOREIGN KEY (assinatura_id)
+        REFERENCES assinatura (assinatura_id) ON DELETE RESTRICT,
+    CONSTRAINT uk_evento_assinatura_tipo UNIQUE (assinatura_id, tipo),
+    CONSTRAINT ck_evento_assinatura_tipo CHECK (tipo IN ('contratacao', 'cancelamento'))
+);
+
 CREATE TABLE IF NOT EXISTS plano_canal (
     plano_id INTEGER REFERENCES plano (plano_id) ON DELETE CASCADE,
     canal_id INTEGER REFERENCES canal (canal_id) ON DELETE CASCADE,
