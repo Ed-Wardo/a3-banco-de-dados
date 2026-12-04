@@ -35,5 +35,22 @@ services:
       PGUSER: a3_app
       PGPASSWORD: ${A3_APP_PASSWORD:-a3_app_local}
 
+  testes:
+    build: .
+    profiles: ["testes"]
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-B", "-m", "unittest", "discover", "-s", "/testes", "-v"]
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: a3_iptv
+      PGUSER: a3
+      PGPASSWORD: ${A3_ADMIN_PASSWORD:-a3_local}
+    volumes:
+      - ./sql:/sql:ro
+      - ./testes:/testes:ro
+
 volumes:
   dados_postgres:

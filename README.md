@@ -19,7 +19,7 @@ A base contém clientes, planos e canais fictícios. O protótipo simula a autor
 | RN-03 | Cada cliente pode ter uma única assinatura aberta por vez. Para trocar de plano durante a vigência, o cliente cancela a assinatura atual e faz uma nova contratação. | Procedure `contratar_plano` e índice único parcial em `assinatura` |
 | RN-04 | A listagem retorna apenas os canais do plano associado à assinatura vigente do cliente em atendimento. Sem assinatura vigente, o resultado é vazio. | View de catálogo elegível e consulta parametrizada da aplicação |
 | RN-05 | A vigência começa em `inicio_em` e termina no instante `vence_em`. O vencimento bloqueia o acesso imediatamente. Se a assinatura vencida ainda estiver registrada como aberta, a próxima contratação a encerra na mesma transação em que cria a nova. | View de catálogo elegível e procedure `contratar_plano` |
-| RN-06 | O cancelamento registra o instante da operação, revoga o acesso após a confirmação da transação e preserva a assinatura no histórico. Uma assinatura cancelada é definitiva. | Procedure `cancelar_assinatura`, view e trigger de atualização |
+| RN-06 | O cancelamento só pode ser registrado durante a vigência. Ele revoga o acesso após a confirmação da transação e preserva a assinatura no histórico. Uma assinatura cancelada é definitiva. | Procedure `cancelar_assinatura`, view e triggers de `assinatura` |
 | RN-07 | Cada contratação ou cancelamento efetuado pelo menu grava um evento ligado à assinatura na mesma transação. Cada assinatura admite um evento de cada tipo. | Procedures `contratar_plano` e `cancelar_assinatura`, e restrição de unicidade em `evento_assinatura` |
 
 Uma assinatura **aberta** ainda aguarda encerramento no registro. Uma assinatura **vigente** está aberta e dentro do intervalo `inicio_em ≤ agora < vence_em`. A distinção permite revogar o acesso no momento do vencimento, mesmo antes de atualizar o estado para `expirada`.
@@ -96,7 +96,7 @@ docker compose exec -T db psql -U a3 -d a3_iptv -c "SELECT e.tipo, e.ocorrido_em
 ### Integridade e permissões
 
 - **Concorrência.** Com Bruno sem assinatura aberta, a primeira sessão executa `BEGIN;` e chama `contratar_plano`. A segunda sessão tenta contratar para o mesmo cliente e espera. Quando a primeira confirma com `COMMIT;`, a segunda recebe a mensagem de assinatura já aberta. O índice único parcial protege a mesma regra no banco.
-- **Histórico e transações.** O trigger rejeita a alteração do estado de uma assinatura cancelada. O menu executa `commit()` antes de confirmar a contratação ou o cancelamento. Se o banco rejeitar a operação, `rollback()` desfaz as alterações e permite continuar no menu. O menu encerra também as transações de leitura antes de aguardar a próxima entrada.
+- **Histórico e transações.** Um trigger rejeita mudanças de estado em assinaturas canceladas. Outro rejeita cancelamentos com data anterior a `inicio_em` ou a partir de `vence_em`, inclusive por `INSERT` direto. O menu executa `commit()` antes de confirmar a contratação ou o cancelamento. Se o banco rejeitar a operação, `rollback()` desfaz as alterações e permite continuar no menu. O menu encerra também as transações de leitura antes de aguardar a próxima entrada.
 - **Privilégios.** O menu usa `a3_app` para consultar clientes, planos e a view. A contratação e o cancelamento passam pelas procedures. A consulta abaixo deve retornar `f` para a permissão de editar assinaturas diretamente.
 
 ```powershell
@@ -133,7 +133,7 @@ docker compose up -d --wait
 docker compose run --rm testes
 ```
 
-A suíte executa 20 testes. Ela confere as restrições, as mensagens de erro das procedures, o histórico, o trigger, o rollback, as permissões e os resultados das consultas Q01 a Q10. O resumo termina com `Ran 20 tests` e `OK` quando tudo passa.
+A suíte executa 23 testes. Ela confere as restrições, as mensagens de erro das procedures, o histórico, os triggers, o rollback, as permissões e os resultados das consultas Q01 a Q10. O resumo termina com `Ran 23 tests` e `OK` quando tudo passa.
 
 Cada teste usa rollback para preservar as linhas nas tabelas. Os identificadores gerados durante os testes podem deixar lacunas na sequência. As verificações esperam os dados da carga inicial e datas de assinatura recentes. Se já usaste o menu ou se o volume é antigo, usa o procedimento **Repetir a instalação em um banco separado** e troca o comando do menu por `docker compose -p a3-entrega run --rm testes`.
 

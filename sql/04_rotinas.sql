@@ -81,6 +81,7 @@ REVOKE EXECUTE ON PROCEDURE
     public.cancelar_assinatura(INTEGER)
 FROM PUBLIC;
 
+-- Uma assinatura cancelada não volta a outro estado.
 CREATE OR REPLACE FUNCTION impedir_reativacao_assinatura()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -98,6 +99,27 @@ CREATE OR REPLACE TRIGGER impedir_reativacao_assinatura
 BEFORE UPDATE OF estado ON assinatura
 FOR EACH ROW
 EXECUTE FUNCTION impedir_reativacao_assinatura();
+
+-- O cancelamento precisa ocorrer entre o início e o vencimento da assinatura.
+CREATE OR REPLACE FUNCTION validar_data_cancelamento_assinatura()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NEW.cancelada_em < NEW.inicio_em OR NEW.cancelada_em >= NEW.vence_em THEN
+        RAISE EXCEPTION 'A data de cancelamento deve estar dentro da vigencia da assinatura.'
+            USING ERRCODE = '23514',
+                  CONSTRAINT = 'assinatura_cancelamento_na_vigencia';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER validar_data_cancelamento_assinatura
+BEFORE INSERT OR UPDATE OF inicio_em, vence_em, cancelada_em ON assinatura
+FOR EACH ROW
+EXECUTE FUNCTION validar_data_cancelamento_assinatura();
 
 COMMIT;
 
