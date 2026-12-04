@@ -72,43 +72,28 @@ erDiagram
 
 ## Execução local
 
-Requisitos: Docker Desktop com Docker Compose e Python 3.13. Os comandos abaixo são para o PowerShell, na raiz do repositório.
+Requisito local: Docker com Docker Compose. Na raiz do repositório, abre o Docker Desktop (se estiveres no Windows ou macOS) e executa:
 
-### Preparar o banco
-
-Abre o Docker Desktop e sobe o serviço. Se o PostgreSQL ainda estiver inicializando, aguarda e repete a consulta de conexão.
-
-```powershell
-docker compose up -d
-docker compose exec -T db psql -U a3 -d a3_iptv -c 'SELECT current_database();'
+```sh
+docker compose up -d --wait db
+docker compose run --rm --build app
 ```
 
-Em um banco vazio, aplica os scripts na ordem abaixo. Executa a carga `02_seed.sql` apenas uma vez. Se reaplicares `04_rotinas.sql`, reaplica também `07_permissoes.sql` em seguida.
+No primeiro uso de um volume vazio, a imagem PostgreSQL 17 executa em ordem os scripts `01_schema.sql`, `02_seed.sql`, `04_rotinas.sql`, `05_indices.sql` e `07_permissoes.sql`. O banco fica disponível com as tabelas, a view, os dados, as rotinas, o trigger, os índices e a conta `a3_app`. O segundo comando constrói e executa a aplicação em um contêiner Python, com o Psycopg instalado pela imagem.
+
+O menu começa pedindo o e-mail do cliente. O Compose fornece a senha local de demonstração à aplicação. Para definir outras senhas na primeira inicialização de um volume, usa `A3_ADMIN_PASSWORD` e `A3_APP_PASSWORD` antes de subir o banco.
+
+### Repetir a instalação em um banco separado
+
+Se tua cópia já tem um volume preenchido, o PostgreSQL reutiliza os dados. Para testar a entrega do zero mantendo o banco de trabalho disponível, usa outro nome de projeto e outra porta local. Exemplo no PowerShell:
 
 ```powershell
-$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-Get-Content -Raw -Encoding UTF8 .\sql\01_schema.sql | docker compose exec -T db psql -U a3 -d a3_iptv -v ON_ERROR_STOP=1 -P pager=off
-Get-Content -Raw -Encoding UTF8 .\sql\02_seed.sql | docker compose exec -T db psql -U a3 -d a3_iptv -v ON_ERROR_STOP=1 -P pager=off
-Get-Content -Raw -Encoding UTF8 .\sql\04_rotinas.sql | docker compose exec -T db psql -U a3 -d a3_iptv -v ON_ERROR_STOP=1 -P pager=off
-Get-Content -Raw -Encoding UTF8 .\sql\05_indices.sql | docker compose exec -T db psql -U a3 -d a3_iptv -v ON_ERROR_STOP=1 -P pager=off
-Get-Content -Raw -Encoding UTF8 .\sql\07_permissoes.sql | docker compose exec -T db psql -U a3 -d a3_iptv -v ON_ERROR_STOP=1 -P pager=off
+$env:A3_DB_PORT = '5434'
+docker compose -p a3-entrega up -d --wait db
+docker compose -p a3-entrega run --rm --build app
 ```
 
-Define uma senha local para a conta da aplicação. O comando pede a senha duas vezes, com a digitação oculta.
-
-```powershell
-docker compose exec db psql -U a3 -d a3_iptv -c '\password a3_app'
-```
-
-### Rodar o menu em Python
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r .\requirements.txt
-.\.venv\Scripts\python.exe .\app.py
-```
-
-O app conecta ao banco `a3_iptv` em `127.0.0.1:5433` como `a3_app`. Quando pedir a senha do banco, digita a senha definida para essa conta.
+Usa um nome de projeto novo a cada teste de inicialização limpa. Ao encerrar o ensaio, executa `docker compose -p a3-entrega down` e remove a variável temporária com `Remove-Item Env:A3_DB_PORT`.
 
 ## Demonstração
 
@@ -138,7 +123,7 @@ docker compose exec -T db psql -U a3 -d a3_iptv -c "SELECT has_table_privilege('
 ## Consultas SQL
 
 ```powershell
-Get-Content -Raw -Encoding UTF8 .\sql\03_consultas.sql | docker compose exec -T db psql -U a3 -d a3_iptv -v ON_ERROR_STOP=1 -P pager=off
+docker compose exec -T db psql -U a3 -d a3_iptv -v ON_ERROR_STOP=1 -P pager=off -f /sql/03_consultas.sql
 ```
 
 | Consulta | Resultado |
@@ -161,7 +146,7 @@ Na carga recém-executada, Básico e Premium têm dois assinantes vigentes cada,
 O script usa tabelas temporárias com 50 mil registros fictícios por teste. Cada comparação usa a mesma consulta e os mesmos dados antes e depois de criar o índice. No teste de canais, a chave primária composta já existe nas duas medições.
 
 ```powershell
-Get-Content -Raw -Encoding UTF8 .\sql\06_teste_indice.sql | docker compose exec -T db psql -U a3 -d a3_iptv -v ON_ERROR_STOP=1 -P pager=off
+docker compose exec -T db psql -U a3 -d a3_iptv -v ON_ERROR_STOP=1 -P pager=off -f /sql/06_teste_indice.sql
 ```
 
 | Busca | Linhas retornadas | Antes | Depois | Redução nesta rodada |
@@ -200,6 +185,7 @@ Na execução registrada, o banco original e o restaurado devolveram **5 cliente
 | Docker Compose | Instrução para publicar a porta local do PostgreSQL | A primeira edição acusou erro de YAML. A indentação foi corrigida com o arquivo completo e a configuração passou a ser aplicada |
 | Instruções de execução | Orientação para rodar consultas a partir do clone | A consulta encontrou um banco sem tabelas. Aplicar esquema e carga antes das consultas resolveu o erro |
 | Aplicação Python | Exemplo de conexão e menu com Psycopg | O autor executou a consulta, a contratação e o cancelamento. A senha da conta de banco foi ajustada após uma falha de autenticação |
+| Empacotamento da entrega | Inicialização automática do PostgreSQL e empacotamento do menu no Compose | O avaliador executa o banco e a aplicação com Docker. A carga inicial usa os mesmos scripts do projeto. |
 | Experimento de desempenho | Scripts com tabelas temporárias e comparações por índice | O autor executou os três ensaios e registrou os planos e tempos acima |
 
 ## Referência

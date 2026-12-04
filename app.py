@@ -1,4 +1,5 @@
 from getpass import getpass
+from os import getenv
 
 import psycopg
 
@@ -61,14 +62,14 @@ def executar_menu(conexao, cliente_id):
 
 def main():
     email = input("E-mail do cliente: ").strip()
-    senha = getpass("Senha do banco: ")
+    senha = getenv("PGPASSWORD") or getpass("Senha do banco: ")
 
     try:
         with psycopg.connect(
-            host="127.0.0.1",
-            port=5433,
-            dbname="a3_iptv",
-            user="a3_app",
+            host=getenv("PGHOST", "127.0.0.1"),
+            port=getenv("PGPORT", "5433"),
+            dbname=getenv("PGDATABASE", "a3_iptv"),
+            user=getenv("PGUSER", "a3_app"),
             password=senha,
             autocommit=True,
         ) as conexao:

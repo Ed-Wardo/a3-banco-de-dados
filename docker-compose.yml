@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:17
+    ports:
+      - "127.0.0.1:${A3_DB_PORT:-5433}:5432"
+    environment:
+      POSTGRES_DB: a3_iptv
+      POSTGRES_USER: a3
+      POSTGRES_PASSWORD: ${A3_ADMIN_PASSWORD:-a3_local}
+      A3_APP_PASSWORD: ${A3_APP_PASSWORD:-a3_app_local}
+    volumes:
+      - dados_postgres:/var/lib/postgresql/data
+      - ./sql:/sql:ro
+      - ./sql/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./sql/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+      - ./sql/04_rotinas.sql:/docker-entrypoint-initdb.d/04_rotinas.sql:ro
+      - ./sql/05_indices.sql:/docker-entrypoint-initdb.d/05_indices.sql:ro
+      - ./sql/07_permissoes.sql:/docker-entrypoint-initdb.d/07_permissoes.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    profiles: ["app"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: a3_iptv
+      PGUSER: a3_app
+      PGPASSWORD: ${A3_APP_PASSWORD:-a3_app_local}
+
+volumes:
+  dados_postgres:

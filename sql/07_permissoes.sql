@@ -34,4 +34,10 @@ GRANT EXECUTE ON PROCEDURE
     public.cancelar_assinatura(INTEGER)
 TO a3_app;
 
+-- No Compose, a senha da conta de demonstração vem do ambiente.
+\getenv senha_app A3_APP_PASSWORD
+\if :{?senha_app}
+ALTER ROLE a3_app PASSWORD :'senha_app';
+\endif
+
 COMMIT;
