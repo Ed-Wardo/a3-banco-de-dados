@@ -1,0 +1,73 @@
+@startuml
+title Modelo de dados · Serviço de IPTV
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam classBackgroundColor #F2F7FB
+skinparam classBorderColor #315475
+skinparam arrowColor #315475
+hide circle
+hide methods
+
+entity cliente {
+  * cliente_id : integer <<PK>>
+  --
+  * nome : text
+  * email : text
+}
+
+entity plano {
+  * plano_id : integer <<PK>>
+  --
+  * nome : text
+  * preco : numeric(10,2)
+}
+
+entity canal {
+  * canal_id : integer <<PK>>
+  --
+  * nome : text
+  * categoria : text
+}
+
+entity assinatura {
+  * assinatura_id : integer <<PK>>
+  --
+  * cliente_id : integer <<FK>>
+  * plano_id : integer <<FK>>
+  * inicio_em : timestamptz
+  * vence_em : timestamptz
+    cancelada_em : timestamptz
+  * estado : text
+}
+
+entity plano_canal {
+  * plano_id : integer <<PK, FK>>
+  * canal_id : integer <<PK, FK>>
+}
+
+entity evento_assinatura {
+  * evento_id : integer <<PK>>
+  --
+  * assinatura_id : integer <<FK, UK>>
+  * tipo : text <<UK>>
+  * ocorrido_em : timestamptz
+}
+
+cliente "1" -down- "0..*" assinatura
+plano "1" -down- "0..*" assinatura
+plano "1" -down- "0..*" plano_canal
+canal "1" -down- "0..*" plano_canal
+assinatura "1" -down- "0..2" evento_assinatura
+
+legend
+  O ponto antes do atributo indica campo obrigatório.
+  PK = chave primária · FK = chave estrangeira · UK = chave única.
+  plano_canal tem PK composta por (plano_id, canal_id).
+  evento_assinatura tem UK composta por (assinatura_id, tipo).
+  assinatura admite no máximo uma linha aberta por cliente.
+endlegend
+@enduml

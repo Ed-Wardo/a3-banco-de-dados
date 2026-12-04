@@ -26,49 +26,9 @@ Uma assinatura **aberta** ainda aguarda encerramento no registro. Uma assinatura
 
 ## Modelo de dados
 
-```mermaid
-erDiagram
-    CLIENTE ||--o{ ASSINATURA : contrata
-    PLANO ||--o{ ASSINATURA : identifica
-    PLANO ||--o{ PLANO_CANAL : inclui
-    CANAL ||--o{ PLANO_CANAL : integra
-    ASSINATURA ||--o{ EVENTO_ASSINATURA : registra
+![Diagrama entidade-relacionamento das seis tabelas do serviço de IPTV](docs/der.png)
 
-    CLIENTE {
-        int cliente_id PK
-        text nome
-        text email
-    }
-    PLANO {
-        int plano_id PK
-        text nome
-        numeric preco
-    }
-    CANAL {
-        int canal_id PK
-        text nome
-        text categoria
-    }
-    ASSINATURA {
-        int assinatura_id PK
-        int cliente_id FK
-        int plano_id FK
-        timestamptz inicio_em
-        timestamptz vence_em
-        timestamptz cancelada_em
-        text estado
-    }
-    PLANO_CANAL {
-        int plano_id PK, FK
-        int canal_id PK, FK
-    }
-    EVENTO_ASSINATURA {
-        int evento_id PK
-        int assinatura_id FK
-        text tipo
-        timestamptz ocorrido_em
-    }
-```
+O [arquivo PlantUML](docs/der.puml) contém a versão editável do diagrama, com as chaves e as cardinalidades mínimas e máximas.
 
 ### Decisões de modelagem
 
@@ -163,6 +123,19 @@ docker compose exec -T db psql -U a3 -d a3_iptv -v ON_ERROR_STOP=1 -P pager=off 
 | Q10 | Canais fora de todos os planos |
 
 Na carga recém-executada, Básico e Premium têm dois assinantes vigentes cada, Essencial tem zero, Ana aparece na Q07 e Canal Ciencia aparece na Q10. As consultas de vigência e cancelamento usam a data da execução.
+
+## Testes automatizados
+
+Numa instalação recém-inicializada, antes de usar o menu, executa os comandos abaixo na raiz do repositório. O Docker prepara também o ambiente Python dos testes.
+
+```powershell
+docker compose up -d --wait
+docker compose run --rm testes
+```
+
+A suíte executa 20 testes. Ela confere as restrições, as mensagens de erro das procedures, o histórico, o trigger, o rollback, as permissões e os resultados das consultas Q01 a Q10. O resumo termina com `Ran 20 tests` e `OK` quando tudo passa.
+
+Cada teste usa rollback para preservar as linhas nas tabelas. Os identificadores gerados durante os testes podem deixar lacunas na sequência. As verificações esperam os dados da carga inicial e datas de assinatura recentes. Se já usaste o menu ou se o volume é antigo, usa o procedimento **Repetir a instalação em um banco separado** e troca o comando do menu por `docker compose -p a3-entrega run --rm testes`.
 
 ## Medição dos índices
 
