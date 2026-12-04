@@ -96,7 +96,7 @@ docker compose exec -T db psql -U a3 -d a3_iptv -c "SELECT e.tipo, e.ocorrido_em
 ### Integridade e permissões
 
 - **Concorrência.** Com Bruno sem assinatura aberta, a primeira sessão executa `BEGIN;` e chama `contratar_plano`. A segunda sessão tenta contratar para o mesmo cliente e espera. Quando a primeira confirma com `COMMIT;`, a segunda recebe a mensagem de assinatura já aberta. O índice único parcial protege a mesma regra no banco.
-- **Histórico e transações.** O trigger rejeita a alteração do estado de uma assinatura cancelada. Em uma transação de teste, `ROLLBACK;` desfaz a alteração da assinatura e o evento correspondente.
+- **Histórico e transações.** O trigger rejeita a alteração do estado de uma assinatura cancelada. O menu executa `commit()` antes de confirmar a contratação ou o cancelamento. Se o banco rejeitar a operação, `rollback()` desfaz as alterações e permite continuar no menu. O menu encerra também as transações de leitura antes de aguardar a próxima entrada.
 - **Privilégios.** O menu usa `a3_app` para consultar clientes, planos e a view. A contratação e o cancelamento passam pelas procedures. A consulta abaixo deve retornar `f` para a permissão de editar assinaturas diretamente.
 
 ```powershell

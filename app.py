@@ -23,6 +23,7 @@ def executar_menu(conexao, cliente_id):
                     """,
                     (cliente_id,),
                 ).fetchall()
+                conexao.commit()
 
                 if canais:
                     for canal, categoria in canais:
@@ -34,6 +35,7 @@ def executar_menu(conexao, cliente_id):
                 planos = conexao.execute(
                     "SELECT plano_id, nome, preco FROM plano ORDER BY plano_id"
                 ).fetchall()
+                conexao.commit()
 
                 for plano_id, nome, preco in planos:
                     print(f"{plano_id} - {nome} | R$ {preco:.2f}")
@@ -42,10 +44,12 @@ def executar_menu(conexao, cliente_id):
                 conexao.execute(
                     "CALL contratar_plano(%s, %s)", (cliente_id, plano_id)
                 )
+                conexao.commit()
                 print("Plano contratado.")
 
             elif opcao == "3":
                 conexao.execute("CALL cancelar_assinatura(%s)", (cliente_id,))
+                conexao.commit()
                 print("Assinatura cancelada.")
 
             elif opcao == "0":
@@ -57,6 +61,7 @@ def executar_menu(conexao, cliente_id):
         except ValueError:
             print("Digita um ID numérico.")
         except psycopg.Error as erro:
+            conexao.rollback()
             print(erro.diag.message_primary or str(erro))
 
 
@@ -71,12 +76,12 @@ def main():
             dbname=getenv("PGDATABASE", "a3_iptv"),
             user=getenv("PGUSER", "a3_app"),
             password=senha,
-            autocommit=True,
         ) as conexao:
             clientes = conexao.execute(
                 "SELECT cliente_id, nome FROM cliente WHERE email = %s LIMIT 2",
                 (email,),
             ).fetchall()
+            conexao.commit()
 
             if len(clientes) != 1:
                 print("O e-mail precisa identificar um único cliente.")
