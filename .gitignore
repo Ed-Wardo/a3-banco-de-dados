@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+.pgdata/
+pgdata/
+*.dump
+*.backup
+target/

@@ -2,7 +2,7 @@
 
 **Autor:** Eduardo Nunes  
 **Modalidade:** trabalho individual  
-**Status:** protótipo implementado
+**Tecnologias:** PostgreSQL 17 e Python 3.13 com Psycopg 3
 
 ## Objetivo e escopo
 
@@ -161,7 +161,36 @@ docker compose exec -T db psql -U a3 -d a3_iptv -v ON_ERROR_STOP=1 -P pager=off 
 | Assinaturas por plano | 100 | 11,768 ms | 0,597 ms | 94,9% |
 | Planos por canal | 100 | 12,189 ms | 0,221 ms | 98,2% |
 
-Os três planos passaram de `Seq Scan` para `Bitmap Index Scan` seguido de `Bitmap Heap Scan`. Na execução, os acessos a buffers locais passaram de 256 para 12 na busca por cliente e de 256 para 102 em cada uma das outras buscas. Os tempos são de uma rodada em ambiente local, com dados sintéticos.
+Os três planos de execução passaram de `Seq Scan` para `Bitmap Index Scan` seguido de `Bitmap Heap Scan`. Na execução, os acessos a buffers locais passaram de 256 para 12 na busca por cliente e de 256 para 102 em cada uma das outras buscas. Os tempos são de uma rodada em ambiente local, com dados sintéticos.
+
+### Plano de execução registrado
+
+Trechos copiados da medição do filtro `cliente_id = 2`. As três saídas completas estão em [evidencias/indices.txt](evidencias/indices.txt).
+
+```text
+ANTES DO ÍNDICE
+ Seq Scan on assinatura_teste  (cost=0.00..881.00 rows=10 width=8) (actual time=0.031..8.338 rows=10 loops=1)
+   Filter: (cliente_id = 2)
+   Rows Removed by Filter: 49990
+   Buffers: local hit=256
+ Planning:
+   Buffers: shared hit=13
+ Planning Time: 2.090 ms
+ Execution Time: 8.481 ms
+
+DEPOIS DO ÍNDICE
+ Bitmap Heap Scan on assinatura_teste  (cost=4.37..38.56 rows=10 width=8) (actual time=0.392..0.417 rows=10 loops=1)
+   Recheck Cond: (cliente_id = 2)
+   Heap Blocks: exact=10
+   Buffers: local hit=10 read=2
+   ->  Bitmap Index Scan on assinatura_teste_cliente_id_idx  (cost=0.00..4.37 rows=10 width=0) (actual time=0.298..0.299 rows=10 loops=1)
+         Index Cond: (cliente_id = 2)
+         Buffers: local read=2
+ Planning:
+   Buffers: shared hit=15, local read=1
+ Planning Time: 1.084 ms
+ Execution Time: 0.902 ms
+```
 
 ## Backup e restauração
 
@@ -181,18 +210,28 @@ docker compose exec -T db psql -U a3 -d a3_iptv_restaurado -c "SELECT COUNT(*) A
 
 Na execução registrada, o banco original e o restaurado devolveram **5 clientes e 5 assinaturas**. A contagem reflete o estado do banco no momento do backup, incluindo o histórico produzido pelos testes.
 
-## Registro de uso de IA
+## Dificuldades e aprendizados
 
-| Artefato | Apoio recebido | Revisão e evidência |
-| --- | --- | --- |
-| README inicial | Perguntas para delimitar escopo e preparar a especificação | O autor definiu trabalho individual, catálogo fictício e cancelamento prévio para troca de plano |
-| Modelo de dados | Proposta de entidades, cardinalidades e regras de vigência | O modelo foi aplicado nas cinco tabelas, com chave composta e restrições |
-| Relatórios SQL | Proposta de consultas e de uma base com casos de fronteira | A base ampliada demonstrou empate no ranking, plano com zero assinantes e canal avulso |
-| Docker Compose | Instrução para publicar a porta local do PostgreSQL | A primeira edição acusou erro de YAML. A indentação foi corrigida com o arquivo completo e a configuração passou a ser aplicada |
-| Instruções de execução | Orientação para rodar consultas a partir do clone | A consulta encontrou um banco sem tabelas. Aplicar esquema e carga antes das consultas resolveu o erro |
-| Aplicação Python | Exemplo de conexão e menu com Psycopg | O autor executou a consulta, a contratação e o cancelamento. A senha da conta de banco foi ajustada após uma falha de autenticação |
-| Empacotamento da entrega | Inicialização automática do PostgreSQL e empacotamento do menu no Compose | O avaliador executa o banco e a aplicação com Docker. A carga inicial usa os mesmos scripts do projeto. |
-| Experimento de desempenho | Scripts com tabelas temporárias e comparações por índice | O autor executou os três ensaios e registrou os planos e tempos acima |
+- **Inicialização do banco.** Após clonar o projeto e abrir um banco local novo, a primeira execução das consultas falhou porque a tabela `cliente` ainda não existia. O Compose passou a aplicar o esquema, a carga, as rotinas, os índices e as permissões em ordem quando encontra um volume vazio.
+- **Porta ocupada no Windows.** A porta sugerida para a primeira execução isolada já estava em uso. A variável `A3_DB_PORT` permitiu subir a base de testes em outra porta e preservar o ambiente de trabalho.
+- **Transações.** A assinatura e o evento correspondente precisam ser gravados em conjunto. A verificação com rollback mostrou que é possível desfazer os dois registros e continuar usando o menu após uma operação recusada.
+- **Índices.** Comparar a mesma consulta sobre os mesmos dados permitiu ver a mudança de estratégia no plano. O ganho foi medido no ambiente de teste e depende da distribuição dos registros e da consulta.
+
+## Uso de IA
+
+O apoio registrado foi do ChatGPT (Klaus e Codex). O modelo exato das sessões e as skills da disciplina utilizadas não foram identificados no registro do trabalho. O [opencode.json](opencode.json) segue o modelo de configuração da disciplina e está incluído para uso no repositório.
+
+| Artefato | Pedido | Erro ou omissão no apoio | Revisão e correção |
+| --- | --- | --- | --- |
+| README inicial | Delimitar o escopo e organizar a especificação | A primeira revisão cobriu a inicialização automática sem conferir a rubrica completa | O README foi revisto para incluir os critérios de modelagem, testes, desempenho e registro de IA |
+| Modelo de dados | Propor entidades e regras de vigência | A primeira versão tinha cinco entidades, abaixo do mínimo da rubrica | Foi acrescentada `evento_assinatura`. O DER passou a incluir a sexta entidade e os vínculos |
+| Consultas | Escrever dez consultas e propor dados de exemplo | A orientação para rodar as consultas após clonar pulou a criação do esquema | O erro de tabela ausente foi reproduzido e a carga dos scripts passou a ser automática no Compose |
+| Docker Compose | Separar o ambiente de testes do banco de trabalho | A porta local `5434`, sugerida como exemplo, já estava ocupada no ambiente do autor | O teste foi executado em outra porta por meio de `A3_DB_PORT` |
+| Procedures e triggers | Validar contratação e cancelamento | As primeiras procedures escreviam apenas em `assinatura` | Ambas passaram a registrar eventos na mesma transação. Os testes cobrem sucesso, recusa e rollback |
+| Aplicação Python | Criar um menu com Psycopg e parâmetros | A conta de aplicação falhou na primeira tentativa de autenticação | A configuração da conta foi corrigida e o autor executou a consulta, a contratação e o cancelamento |
+| Índices e desempenho | Interpretar os resultados de `EXPLAIN (ANALYZE, BUFFERS)` | — | O autor executou os três ensaios e guardou as saídas de terminal. Os tempos do README vieram dessas medições |
+
+A IA ajudou a transformar as regras do domínio em SQL e a interpretar os planos de execução. As principais omissões ocorreram na leitura inicial da rubrica e nos passos de execução. Em outro projeto, a revisão começaria pelo enunciado completo e pela execução em um clone limpo antes da preparação da entrega.
 
 ## Referência
 
