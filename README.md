@@ -219,7 +219,7 @@ Na execução registrada, o banco original e o restaurado devolveram **5 cliente
 
 ## Uso de IA
 
-O apoio registrado foi do ChatGPT (Klaus e Codex). O modelo exato das sessões e as skills da disciplina utilizadas não foram identificados no registro do trabalho. O [opencode.json](opencode.json) segue o modelo de configuração da disciplina e está incluído para uso no repositório.
+O apoio registrado foi do ChatGPT (Codex). O modelo exato das sessões e as skills da disciplina utilizadas não foram identificados no registro do trabalho. O [opencode.json](opencode.json) segue o modelo de configuração da disciplina e está incluído para uso no repositório.
 
 | Artefato | Pedido | Erro ou omissão no apoio | Revisão e correção |
 | --- | --- | --- | --- |
